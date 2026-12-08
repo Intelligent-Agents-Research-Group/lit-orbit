@@ -10,5 +10,5 @@ type: software
 authors:
   - family-names: Liu
     given-names: Jingwen
-repository-code: "https://github.com/shoujyo/lit-orbit"
+repository-code: "https://github.com/Intelligent-Agents-Research-Group/lit-orbit"
 license: MIT
