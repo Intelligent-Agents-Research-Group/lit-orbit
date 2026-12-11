@@ -21,11 +21,12 @@ interface FigureDialogProps {
 
 /**
  * Save the orbit as a figure for a paper: an SVG or a PDF, each with a
- * provenance record inside it, or the record on its own.
+ * provenance record inside it, and the same record beside it on request.
  *
  * What the figure shows is set on the screen behind the dialog - the course,
- * the rings, the columns - so all that is asked here is the format, and the
- * palette, which starts as the one the page is in.
+ * the rings, the columns - so all that is asked here is the format, the
+ * palette, which starts as the one the page is in, and whether the record
+ * comes as a file of its own too.
  */
 export function FigureDialog({ input, colourLabel, appearance, onClose }: FigureDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -33,6 +34,9 @@ export function FigureDialog({ input, colourLabel, appearance, onClose }: Figure
   // Read once, when the dialog opens: switching the page's palette behind it
   // does not undo a choice made here.
   const [palette, setPalette] = useState<Appearance>(appearance);
+  // Off to start with: a second download makes some browsers ask whether the
+  // page may download several files, which is a surprise nobody asked for.
+  const [withRecord, setWithRecord] = useState(false);
   const [writing, setWriting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,7 +52,7 @@ export function FigureDialog({ input, colourLabel, appearance, onClose }: Figure
     setWriting(true);
     setError(null);
     try {
-      await saveFigure(input, colourLabel, format, palette);
+      await saveFigure(input, colourLabel, format, palette, withRecord);
       close();
     } catch (cause) {
       setError('The figure could not be saved: ' + (cause instanceof Error ? cause.message : String(cause)));
@@ -89,7 +93,6 @@ export function FigureDialog({ input, colourLabel, appearance, onClose }: Figure
             options={FIGURE_FORMATS.map((option) => ({ value: option.id, label: option.name }))}
           />
         </Field>
-        {/* Asked for the record alone too: it describes the figure, palette included. */}
         <fieldset className={styles.choice}>
           <legend className={styles.choiceLabel}>Colours</legend>
           <div className={styles.radios}>
@@ -108,6 +111,16 @@ export function FigureDialog({ input, colourLabel, appearance, onClose }: Figure
           </div>
           <span className={styles.choiceHint}>Starts as the page is now. Light usually prints better.</span>
         </fieldset>
+        <div className={styles.choice}>
+          <label className={styles.radio}>
+            <input type="checkbox" checked={withRecord} onChange={(event) => setWithRecord(event.target.checked)} />
+            Also download provenance.json
+          </label>
+          <span className={styles.choiceHint}>
+            The record as a file of its own, for a supplement: publishers often convert figures and drop what is inside
+            them.
+          </span>
+        </div>
       </div>
       <div className={styles.record}>
         <p className={styles.recordTitle}>The provenance record</p>
@@ -130,5 +143,4 @@ const PALETTES: { value: Appearance; label: string }[] = [
 const HINTS: Record<FigureFormat, string> = {
   svg: 'Scales without blurring and keeps every character. The record is in the file’s metadata.',
   pdf: 'For a manuscript. The record is attached as provenance.json. Letters beyond Western European ones print as “?”.',
-  json: 'Just the record, to put beside a figure saved earlier or in a supplement.',
 };

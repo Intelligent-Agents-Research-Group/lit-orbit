@@ -90,10 +90,17 @@ const bytes = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer());
 const latin1 = (data: Uint8Array) => Array.from(data, (byte) => String.fromCharCode(byte)).join('');
 
 describe('saving the same figure twice', () => {
-  it.each(['svg', 'pdf', 'json'] as const)('writes the same %s file, byte for byte', async (format) => {
+  it.each(['svg', 'pdf'] as const)('writes the same %s file and record, byte for byte', async (format) => {
     const first = await save(format);
     const second = await save(format);
     expect(await bytes(second.blob)).toEqual(await bytes(first.blob));
+    expect(await bytes(second.recordFile.blob)).toEqual(await bytes(first.recordFile.blob));
+  });
+
+  it('writes beside the figure the same record the figure holds', async () => {
+    const file = await save('svg');
+    expect(file.recordFile.name).toBe('batch-orbit-provenance.json');
+    expect(await file.recordFile.blob.text()).toBe(readSvgProvenance(await file.blob.text()));
   });
 
   it('records the palette it was drawn in, and paints in it', async () => {
@@ -115,7 +122,7 @@ describe('saving the same figure twice', () => {
 
 describe('the provenance record', () => {
   it('names the tool, the batch and every setting', async () => {
-    const { record } = await save('json', input({ Level: ['CS1'], Outcome: [] }));
+    const { record } = await save('svg', input({ Level: ['CS1'], Outcome: [] }));
     expect(record).toMatchObject({
       kind: PROVENANCE_KIND,
       tool: { name: 'Lit Orbit', version: TOOL_VERSION, url: 'https://example.org/lit-orbit/' },
@@ -132,7 +139,7 @@ describe('the provenance record', () => {
   });
 
   it('counts what the figure draws', async () => {
-    const { record } = await save('json', input({ Level: ['CS1'] }));
+    const { record } = await save('svg', input({ Level: ['CS1'] }));
     expect(record.counts).toMatchObject({ studies: 5, drawn: 3, fullMatches: 3, nearMisses: 0, notDrawn: 2 });
     expect(record.counts.byTier).toEqual({ 1: 1, 2: 1, 3: 0, 4: 0, 5: 1 });
     expect(record.counts.byWedge).toEqual({ Grader: 1, 'Pair programmer': 1, Tutor: 1 });

@@ -15,10 +15,12 @@ import { slug } from './text';
 
 /**
  * Saving the orbit as a figure: an SVG or a PDF with its provenance record
- * inside, or the record on its own.
+ * inside, and - when asked for - the same record beside it as
+ * `provenance.json`, for a supplement that outlives what a publisher does to
+ * the figure file.
  */
 
-export type FigureFormat = 'svg' | 'pdf' | 'json';
+export type FigureFormat = 'svg' | 'pdf';
 
 export interface FigureFormatInfo {
   id: FigureFormat;
@@ -30,16 +32,17 @@ export interface FigureFormatInfo {
 export const FIGURE_FORMATS: readonly FigureFormatInfo[] = [
   { id: 'svg', name: 'SVG', extension: 'svg', mime: 'image/svg+xml' },
   { id: 'pdf', name: 'PDF', extension: 'pdf', mime: 'application/pdf' },
-  { id: 'json', name: 'Provenance record only (JSON)', extension: 'json', mime: 'application/json' },
 ] as const;
 
 export interface FigureFile {
   name: string;
   blob: Blob;
   record: ProvenanceRecord;
+  /** The record on its own, the same text the figure holds. */
+  recordFile: { name: string; blob: Blob };
 }
 
-/** The figure, or its record, as a file. Measuring and colours are passed in so tests can supply their own. */
+/** The figure as a file, and its record as another. Measuring and colours are passed in so tests can supply their own. */
 export async function figureFile(
   input: ProvenanceInput,
   colourLabel: string | null,
@@ -48,10 +51,8 @@ export async function figureFile(
   theme: FigureTheme,
   measure: FigureMeasure,
 ): Promise<FigureFile> {
-  // A record on its own describes the figure an SVG would be: the figure is
-  // the same in both formats, so it says which it was saved for.
   const record = await buildProvenance(input, {
-    format: format === 'pdf' ? 'pdf' : 'svg',
+    format,
     width: FIGURE_WIDTH,
     height: FIGURE_HEIGHT,
     palette,
@@ -60,8 +61,11 @@ export async function figureFile(
   const provenance = serialiseProvenance(record);
   const info = FIGURE_FORMATS.find((option) => option.id === format) ?? FIGURE_FORMATS[0];
   const base = slug(input.batch.name.replace(/\.[a-z0-9]+$/i, '')) || 'lit-orbit';
-  const name = `${base}-${format === 'json' ? 'orbit-provenance' : 'orbit'}.${info.extension}`;
-  if (format === 'json') return { name, blob: new Blob([provenance], { type: info.mime }), record };
+  const name = `${base}-orbit.${info.extension}`;
+  const recordFile = {
+    name: `${base}-orbit-provenance.json`,
+    blob: new Blob([provenance], { type: 'application/json' }),
+  };
 
   const figure = drawFigure({
     model: input.model,
@@ -91,19 +95,21 @@ export async function figureFile(
             type: info.mime,
           },
         );
-  return { name, blob, record };
+  return { name, blob, record, recordFile };
 }
 
-/** Draw the figure in this browser and hand it over as a download. */
+/** Draw the figure in this browser and hand it over as a download, with its record beside it when asked. */
 export async function saveFigure(
   input: ProvenanceInput,
   colourLabel: string | null,
   format: FigureFormat,
   palette: Appearance,
+  withRecord: boolean,
 ) {
   // Loaded with the figure: only needed by people who save one.
   const { readFigureTheme, canvasMeasure } = await import('./figureTheme');
   const file = await figureFile(input, colourLabel, format, palette, readFigureTheme(palette), canvasMeasure());
   downloadBlob(file.blob, file.name);
+  if (withRecord) downloadBlob(file.recordFile.blob, file.recordFile.name);
   return file;
 }

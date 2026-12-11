@@ -384,7 +384,10 @@ every screen - the example, a batch of your own, and a published site.
 | --- | --- |
 | SVG | the figure, scaling without blur and keeping every character; the provenance record is in its `<metadata>` |
 | PDF | the figure on one page, text in Helvetica; the provenance record is attached as `provenance.json`, which a PDF reader lists among the document's attachments |
-| Provenance record only (JSON) | the record on its own, to put beside a figure saved earlier or in a supplement |
+
+Ticking *Also download provenance.json* saves the same record beside the
+figure, as a file of its own, for a paper's supplement: publishers often
+convert a figure on the way to print and drop what is inside it.
 
 The figure is the orbit as it is set up - the course, the rings, the wedges,
 which dots are drawn and how - with its legend beside it, and it is drawn the
