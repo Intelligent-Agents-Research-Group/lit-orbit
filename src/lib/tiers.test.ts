@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TierRule } from '../config/tierRules';
+import { LISTED_MAX_DISTINCT } from '../config/defaults';
 import { buildDataset, readDataset } from './dataset';
 import { assignTier, pruneRuleValues, ringValueNames, tierFromRules, tierName } from './tiers';
 import type { RawRow } from './parse';
@@ -90,9 +91,11 @@ describe('keeping stored rules usable', () => {
 
   it('leaves a condition alone when its column lists no values to check against', () => {
     const free: TierRule[] = [{ tier: 1, name: 'Free text', conditions: [{ key: 'Notes', values: ['anything'] }] }];
-    // Past `CATEGORICAL_MAX_DISTINCT` a column keeps no list of its values, so
+    // Past `LISTED_MAX_DISTINCT` a column keeps no list of its values, so
     // there is nothing to prune against and the condition must be left alone.
-    const dataset = build(Array.from({ length: 45 }, (_, index) => ({ Notes: 'a sentence, number ' + index })));
+    const dataset = build(
+      Array.from({ length: LISTED_MAX_DISTINCT + 5 }, (_, index) => ({ Notes: 'a sentence, number ' + index })),
+    );
     expect(dataset.columns[0].values).toEqual([]);
     expect(pruneRuleValues(free, dataset)[0].conditions).toEqual([{ key: 'Notes', values: ['anything'] }]);
   });

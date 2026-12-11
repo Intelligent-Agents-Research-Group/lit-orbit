@@ -28,7 +28,9 @@ export function FilterPanel(props: FilterPanelProps) {
   const { dataset, mapping, course } = props;
   const { keys: filterKeys, filters } = course;
   const activeCount = filterKeys.filter((key) => (filters[key]?.length ?? 0) > 0).length;
-  const available = filterColumnCandidates(dataset, mapping).filter((column) => !filterKeys.includes(column.key));
+  const available = filterColumnCandidates(dataset, mapping, course.limit).filter(
+    (column) => !filterKeys.includes(column.key),
+  );
 
   return (
     <Section

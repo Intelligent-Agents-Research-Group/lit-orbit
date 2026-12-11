@@ -156,6 +156,11 @@
   margin-top: var(--space-3);
 }
 
+/* A box for a number of two digits, not a sentence. */
+.number {
+  width: 80px;
+}
+
 /* Two small controls, so they keep a column's width instead of the page's. */
 .readingFields {
   display: flex;

@@ -108,9 +108,22 @@ export const COLUMN_NAME_MAX_LENGTH = 60;
  */
 export const NOTE_ROW_MIN_COLUMNS = 4;
 
-/** A column is categorical when it has 2..N distinct values and not too many relative to rows. */
+/**
+ * A column is categorical when it has 2..N distinct values and not too many
+ * relative to rows. Categorical is what the orbit's own roles ask for - the
+ * wedges, the tier rules - so N stays where a circle can still be cut by it.
+ */
 export const CATEGORICAL_MAX_DISTINCT = 40;
 export const CATEGORICAL_MAX_RATIO = 0.6;
+
+/**
+ * A column keeps the list of its values - and has one spelling settled per
+ * value - up to this many distinct values. Higher than
+ * `CATEGORICAL_MAX_DISTINCT` because a filter can use a longer list than a
+ * wedge can: a column of 60 venues is no way to cut a circle, yet an author
+ * may well want to filter on it (see `FILTER_LIMIT_RANGE`).
+ */
+export const LISTED_MAX_DISTINCT = 100;
 
 /** How far into a sheet to look for the column names before giving up. */
 export const HEADER_SEARCH_DEPTH = 25;
@@ -165,12 +178,19 @@ export const BAND_MIN_DISTINCT = COLOUR_MAX_CATEGORIES + 1;
  * up to 206 rows, 31 from 207, and one more about every seven rows after
  * that, to 40 from 267.
  *
- * A filter's column has to be a category as well (`CATEGORICAL_MAX_RATIO`,
- * `CATEGORICAL_MAX_DISTINCT`), so in a batch of fewer than 50 rows its values
- * run out of repeats before they reach 30, and `max` is the most a category
- * may hold in any batch.
+ * A filter's column has to repeat its values (`CATEGORICAL_MAX_RATIO`), so in
+ * a batch of fewer than 50 rows its values run out of repeats before they
+ * reach 30. `max` is the most a category may hold in any batch; the author
+ * can set a higher limit on the setup page (`FILTER_LIMIT_RANGE`).
  */
 export const FILTER_MAX_CATEGORIES = { share: 0.15, min: 30, max: 40 } as const;
+
+/**
+ * What the author may set the most values of a filter to, on the setup page,
+ * in place of `FILTER_MAX_CATEGORIES`. Below two a filter is no choice; above
+ * `LISTED_MAX_DISTINCT` a column keeps no list of its values to offer.
+ */
+export const FILTER_LIMIT_RANGE = { min: 2, max: LISTED_MAX_DISTINCT } as const;
 
 /**
  * Whether a study that meets every setting of "Your course" is ringed as well
@@ -280,6 +300,8 @@ export const STORAGE_KEYS = {
   filterKeys: 'lit-orbit.filters.v1.keys',
   tierRules: 'lit-orbit.tierRules.v1',
   tierSource: 'lit-orbit.tierSource.v1',
+  /** The most values a filter may have, when the user set it rather than leaving it to the rule. */
+  filterLimit: 'lit-orbit.filterLimit.v1',
   /** The name the user gave their course, written in the circle at the centre of the orbit. */
   courseName: 'lit-orbit.courseName.v1',
   /** What the user wrote about their map the last time they published it as a website. */

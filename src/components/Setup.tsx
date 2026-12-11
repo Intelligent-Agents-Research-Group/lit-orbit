@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import {
   COURSE_NAME_MAX_LENGTH,
   DEFAULT_COURSE_NAME,
+  FILTER_LIMIT_RANGE,
   IMPORT_FILE_TYPES,
   MAX_ROWS,
   PREVIEW_ROWS,
@@ -12,6 +13,8 @@ import type { BatchLoader } from '../hooks/useBatchLoader';
 import type { StoredSetup } from '../hooks/useStoredSetup';
 import type { Appearance } from '../lib/appearance';
 import { cx } from '../lib/cx';
+import { prettyKey } from '../lib/text';
+import { filterColumnCandidates } from '../lib/dataset';
 import { checkBatch, type FileWarning } from '../lib/fileCheck';
 import { batchKeepingNotice, hasFileReadingChoices } from '../lib/importInfo';
 import { CODE_TARGETS, reshapeInstruction, type CodeTarget } from '../lib/reshapeInstruction';
@@ -399,7 +402,7 @@ function capitalise(text: string): string {
 // ---- Page 3: what the orbit does with the columns ------------------------------
 
 function OrbitStep({ setup, appearance }: { setup: StoredSetup; appearance: Appearance }) {
-  const { dataset, columns, tiers } = setup;
+  const { dataset, columns, tiers, course } = setup;
 
   return (
     <div className={styles.sideLayout}>
@@ -407,14 +410,17 @@ function OrbitStep({ setup, appearance }: { setup: StoredSetup; appearance: Appe
         <div>
           <h1 className={styles.title}>Your orbit</h1>
           <p className={styles.lede}>
-            Which column the orbit uses for what, and how each study's ring is decided. The orbit beside this redraws as
-            you change them.
+            Which column the orbit uses for what, which columns can be filtered on, and how each study's ring is
+            decided. The orbit beside this redraws as you change them.
           </p>
         </div>
         <div className={styles.card}>
           <Section title="Column roles" description="Which column the orbit uses for what.">
             <ColumnRoles dataset={dataset} mapping={columns.mapping} onMappingChange={columns.setMapping} />
           </Section>
+        </div>
+        <div className={styles.card}>
+          <FilterLimit setup={setup} key={course.limit} />
         </div>
         <div className={styles.card}>
           <TierPanel locked={null} dataset={dataset} tiers={tiers} />
@@ -433,5 +439,72 @@ function OrbitStep({ setup, appearance }: { setup: StoredSetup; appearance: Appe
         />
       </div>
     </div>
+  );
+}
+
+/**
+ * How many values a column may have and still be offered as a setting of
+ * "Your course". The rule picks a number from the batch's size (see
+ * `FILTER_MAX_CATEGORIES`); the author knows better whether a column of 35
+ * venues is worth filtering on, so the number is theirs to change, within what
+ * a filter can hold at all. Typed into a draft and applied on Enter or on
+ * leaving the box, as the header row is, so a half-typed "1" on the way to
+ * "15" does not empty the panel for a moment. The component is keyed on the
+ * limit, so a change made elsewhere resets the draft.
+ */
+function FilterLimit({ setup }: { setup: StoredSetup }) {
+  const { dataset, columns, course } = setup;
+  const [draft, setDraft] = useState(String(course.limit));
+  const offered = filterColumnCandidates(dataset, columns.mapping, course.limit);
+
+  const commit = () => {
+    const typed = Number(draft);
+    if (draft.trim() === '' || !Number.isFinite(typed)) {
+      setDraft(String(course.limit));
+      return;
+    }
+    const next = Math.min(FILTER_LIMIT_RANGE.max, Math.max(FILTER_LIMIT_RANGE.min, Math.round(typed)));
+    setDraft(String(next));
+    course.setLimit(next === course.defaultLimit ? null : next);
+  };
+
+  return (
+    <Section
+      title="Filters"
+      action={
+        course.limitIsCustom ? (
+          <Button variant="ghost" size="sm" onClick={() => course.setLimit(null)}>
+            Use default ({course.defaultLimit})
+          </Button>
+        ) : undefined
+      }
+      description={`A column is offered in "Your course" only when it has no more than this many values. The default for a batch of ${dataset.rows.length} ${dataset.rows.length === 1 ? 'study' : 'studies'} is ${course.defaultLimit}.`}
+    >
+      <Field
+        label="Most values per filter"
+        hint={`From ${FILTER_LIMIT_RANGE.min} to ${FILTER_LIMIT_RANGE.max}; columns with a role in the orbit are never offered`}
+      >
+        <Input
+          className={styles.number}
+          type="number"
+          min={FILTER_LIMIT_RANGE.min}
+          max={FILTER_LIMIT_RANGE.max}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              commit();
+            }
+          }}
+        />
+      </Field>
+      <p className={styles.fileMeta}>
+        {offered.length === 0
+          ? 'No column can be filtered on at this limit.'
+          : `Can be filtered on (${offered.length}): ${offered.map((column) => `${prettyKey(column.key)} (${column.values.length})`).join(', ')}.`}
+      </p>
+    </Section>
   );
 }

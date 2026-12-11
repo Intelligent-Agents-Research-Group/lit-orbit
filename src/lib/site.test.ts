@@ -188,6 +188,15 @@ describe('reading a site.json', () => {
     expect(readSiteConfig(file).mapping).toEqual(authorSetup().mapping);
   });
 
+  it('keeps the most values per filter its author set, and reads an older site as using the rule', () => {
+    expect(roundTrip(siteConfigFrom({ ...authorSetup(), filterLimit: 12 }, INFO)).filterLimit).toBe(12);
+    const file = written();
+    expect(file.filterLimit).toBeNull();
+    delete file.filterLimit;
+    expect(readSiteConfig(file).filterLimit).toBeNull();
+    expect(() => readSiteConfig({ ...file, filterLimit: 1 })).toThrow('"filterLimit"');
+  });
+
   it('refuses a format newer than it knows', () => {
     const file = { ...written(), format: 2 };
     expect(() => readSiteConfig(file)).toThrow(/newer Lit Orbit/);
