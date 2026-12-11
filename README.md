@@ -375,6 +375,50 @@ joined on a semicolon, which is the first delimiter the reader looks for.
 
 So a downloaded file loads straight back in, as a batch of its own.
 
+## Saving a figure
+
+*Save figure* in the header writes the orbit out as a figure for a paper, on
+every screen - the example, a batch of your own, and a published site.
+
+| Format | What it holds |
+| --- | --- |
+| SVG | the figure, scaling without blur and keeping every character; the provenance record is in its `<metadata>` |
+| PDF | the figure on one page, text in Helvetica; the provenance record is attached as `provenance.json`, which a PDF reader lists among the document's attachments |
+
+Ticking *Also download provenance.json* saves the same record beside the
+figure, as a file of its own, for a paper's supplement: publishers often
+convert a figure on the way to print and drop what is inside it.
+
+The figure is the orbit as it is set up - the course, the rings, the wedges,
+which dots are drawn and how - with its legend beside it, and it is drawn the
+same way every time: at a fixed size, in the palette picked in the dialog,
+unrotated, with no study hovered or opened. The dialog starts on the palette
+the page is in - light or dark, see *Light and dark* - and either can be
+picked there without changing the page. Nothing in it depends on the clock or on chance, so
+saving twice under the same settings with the same version gives the same file,
+byte for byte. A line at its foot names the Lit Orbit that drew it and the
+start of the batch's fingerprint.
+
+The **provenance record** (`src/lib/provenance.ts`) says where the figure came
+from:
+
+- `tool` - the Lit Orbit that drew it: the commit it was built from, as
+  `git describe --always --dirty --tags` names it at build time (`-dirty` when
+  the build had changes nobody committed), and the address it was served from;
+- `batch` - its name, size and columns, and a SHA-256 fingerprint of its table
+  (the column names and every cell, as the file wrote them), so renaming the
+  file does not change it and changing one cell does;
+- `settings` - every choice that shapes the figure: the column rules and roles,
+  the course name, the settings of *Your course* that are set, and the evidence
+  tier rules;
+- `figure` - the format, size, palette and turn it was drawn at;
+- `counts` - what the figure shows: studies drawn, full matches, near misses,
+  and dots per ring, per wedge and per colour.
+
+No date is recorded: one would make every save a different file. Helvetica's
+encoding covers Western European letters only, so in a PDF a character beyond
+it (Greek, Chinese, most emoji) prints as `?`; the SVG keeps it.
+
 ## Publishing a site
 
 A batch of your own, once it is set up, can be published as a website of its
@@ -526,7 +570,10 @@ src/
                            (what the reader made of a table), reshapeInstruction
                            (the text for an AI assistant), matching, tiers, layout,
                            export, text, theme, appearance, storage,
-                           site (site.json), publish (the ZIP of a site)
+                           site (site.json), publish (the ZIP of a site),
+                           provenance (where a saved figure came from), figure
+                           (the orbit as shapes), figureSvg, figurePdf (those
+                           shapes as files), figureTheme, saveFigure
   hooks/                   useStoredSetup (the batch and the course, kept in
                            this browser, and the orbit derived from them),
                            useBatchLoader (files in), useLinkedView (the
@@ -545,6 +592,7 @@ src/
     ColumnValues.tsx       every value one column yields under its rule
     FileCheck.tsx          the file check's findings and the instruction for an AI
     PublishDialog.tsx      what a site says about itself, then its download
+    FigureDialog.tsx       the format of a saved figure, then its download
     ErrorScreen.tsx        the card shown when there is no app to show
     StartupError.tsx       that card, when the batch - ours, or a published
                            site's - cannot be read

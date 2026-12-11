@@ -20,6 +20,8 @@ interface HeaderProps {
   onOpenSetup: () => void;
   /** Opens the publish dialog; only offered for a batch of the user's own. */
   onPublish: () => void;
+  /** Opens the dialog that saves the orbit as a figure; offered everywhere. */
+  onSaveFigure: () => void;
 }
 
 const TAGLINE = 'Your course sits at the centre; the bolder a study is drawn, the better it matches.';
@@ -32,7 +34,14 @@ export function Header({
   onChangeSource,
   onOpenSetup,
   onPublish,
+  onSaveFigure,
 }: HeaderProps) {
+  const saveFigure = (
+    <Button variant="ghost" size="sm" onClick={onSaveFigure}>
+      Save figure
+    </Button>
+  );
+
   if (mode === 'site' && site) {
     // A published site is its author's map: its title, a way to the paper,
     // and none of the controls that would lead a reader away from the batch.
@@ -49,6 +58,7 @@ export function Header({
               Read the paper
             </a>
           )}
+          {saveFigure}
           <ThemeToggle appearance={appearance} onToggle={onToggleAppearance} />
         </div>
       </header>
@@ -75,6 +85,7 @@ export function Header({
             </Button>
           </>
         )}
+        {saveFigure}
         <Button variant="ghost" size="sm" onClick={onChangeSource}>
           Change data source
         </Button>

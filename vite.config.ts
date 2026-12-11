@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import react from '@vitejs/plugin-react';
@@ -17,6 +17,10 @@ export default defineConfig({
   // `/<repository>/` on GitHub Pages, where this app and every site published
   // from it live, or the root of any other host.
   base: './',
+  define: {
+    // Which Lit Orbit drew a saved figure - see src/lib/provenance.ts.
+    __LIT_ORBIT_VERSION__: JSON.stringify(appVersion()),
+  },
   build: {
     // The libraries in the bundle come with licences, and those travel with
     // it - into every site published from it as well.
@@ -24,6 +28,20 @@ export default defineConfig({
   },
   plugins: [react(), publishableSite(), publishFromDevServer()],
 });
+
+/**
+ * The commit this build is made from, as `git describe` names it, with
+ * `-dirty` when the tree holds changes nobody committed: a figure drawn by a
+ * build that differs from every commit says so. Outside a git checkout (a
+ * downloaded archive, say) there is no commit to name.
+ */
+function appVersion(): string {
+  try {
+    return execFileSync('git', ['describe', '--always', '--dirty', '--tags'], { encoding: 'utf8' }).trim();
+  } catch {
+    return 'unknown';
+  }
+}
 
 /**
  * Write down which files a published site is made of (see

@@ -1,0 +1,78 @@
+.body {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  margin-top: var(--space-2);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-block: var(--space-4);
+}
+
+.record {
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-soft);
+  padding: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.recordTitle {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.recordList {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-5);
+}
+
+.recordList li + li {
+  margin-top: var(--space-1);
+}
+
+/* The palette: two radio buttons in a row, laid out like a Field. */
+.choice {
+  border: 0;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  min-width: 0;
+}
+
+.choiceLabel {
+  padding: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  margin-bottom: 3px;
+}
+
+.radios {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.radio {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.radio input {
+  margin: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.choiceHint {
+  display: block;
+  margin-top: 3px;
+  font-size: var(--text-xs);
+  color: var(--color-text-faint);
+}
