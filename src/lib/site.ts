@@ -55,6 +55,8 @@ export interface SiteConfig extends SiteInfo {
   courseName: string;
   mapping: ColumnMapping;
   filterKeys: string[];
+  /** The most values a filter may have, as the author set it; `null` is the rule for the batch's size. */
+  filterLimit: number | null;
   tierSource: TierSource;
   tierRules: TierRule[];
   /** One rule per column, written out even when it reads the column whole. */
@@ -71,6 +73,8 @@ export interface SiteSetup {
   columnRules: ColumnRules;
   mapping: ColumnMapping;
   filterKeys: string[];
+  /** Left out, or `null`, when the author left it to the rule. */
+  filterLimit?: number | null;
   tierSource: TierSource;
   tierRules: TierRule[];
   courseName: string;
@@ -105,6 +109,7 @@ export function siteConfigFrom(setup: SiteSetup, info: SiteInfo): SiteConfig {
     courseName: setup.courseName.trim(),
     mapping: { ...setup.mapping },
     filterKeys: [...setup.filterKeys],
+    filterLimit: setup.filterLimit ?? null,
     tierSource: setup.tierSource,
     tierRules: setup.tierRules.map((rule) => ({
       ...rule,
@@ -137,6 +142,7 @@ export function serialiseSiteConfig(config: SiteConfig): string {
       courseName: config.courseName,
       mapping: config.mapping,
       filterKeys: config.filterKeys,
+      filterLimit: config.filterLimit,
       tierSource: config.tierSource,
       tierRules: config.tierRules,
       columnRules: config.columnRules,
@@ -199,6 +205,7 @@ export function readSiteConfig(value: unknown): SiteConfig {
     courseName: text(file.courseName, 'courseName'),
     mapping: readMapping(file.mapping),
     filterKeys: textList(file.filterKeys, 'filterKeys'),
+    filterLimit: readFilterLimit(file.filterLimit),
     tierSource: readTierSource(file.tierSource),
     tierRules: list(file.tierRules, 'tierRules').map((rule, index) => readTierRule(rule, `tierRules[${index}]`)),
     columnRules: readColumnRules(file.columnRules),
@@ -258,6 +265,7 @@ export function presetFromSite(config: SiteConfig): Preset {
     batch: siteBatch(config, 'base'),
     mapping: config.mapping,
     filterKeys: config.filterKeys,
+    filterLimit: config.filterLimit,
     tierSource: config.tierSource,
     tierRules: config.tierRules,
     courseName: config.courseName,
@@ -363,6 +371,14 @@ function readMapping(value: unknown): ColumnMapping {
   const mapping = record(value, 'mapping');
   const read = Object.fromEntries(MAPPING_KEYS.map((key) => [key, textOrNull(mapping[key] ?? null, `mapping.${key}`)]));
   return read as unknown as ColumnMapping;
+}
+
+/** Left out by sites published before the limit could be set: those use the rule, as they did then. */
+function readFilterLimit(value: unknown): number | null {
+  if (value === undefined || value === null) return null;
+  return typeof value === 'number' && Number.isInteger(value) && value >= 2
+    ? value
+    : invalid('filterLimit', 'null or a whole number of at least 2');
 }
 
 function readTierSource(value: unknown): TierSource {

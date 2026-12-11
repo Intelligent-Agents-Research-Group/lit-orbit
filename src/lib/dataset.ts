@@ -4,7 +4,9 @@ import {
   COLOUR_MAX_CATEGORIES,
   COLUMN_HINTS,
   DEFAULT_FILTER_COUNT,
+  FILTER_LIMIT_RANGE,
   FILTER_MAX_CATEGORIES,
+  LISTED_MAX_DISTINCT,
   NUMERIC_MAX_DIGITS,
   NUMERIC_MIN_SHARE,
   WEDGE_IDEAL_COUNT,
@@ -139,7 +141,7 @@ function unifySpelling(key: string, rows: Row[]): void {
     }
   }
   // Merging spellings only makes sense for a vocabulary, not for free text.
-  const merge = spellings.size > 0 && spellings.size <= CATEGORICAL_MAX_DISTINCT;
+  const merge = spellings.size > 0 && spellings.size <= LISTED_MAX_DISTINCT;
   const canonical = new Map<string, string>();
   if (merge) for (const [folded, bySpelling] of spellings) canonical.set(folded, mostCommon(bySpelling));
 
@@ -188,7 +190,7 @@ export function describeColumn(key: string, rows: Row[]): ColumnInfo {
     key,
     numeric,
     multi,
-    values: distinct.length <= CATEGORICAL_MAX_DISTINCT ? distinct : [],
+    values: distinct.length <= LISTED_MAX_DISTINCT ? distinct : [],
     categorical,
     unique: !multi && cells.length > 0 && distinct.length === cells.length,
     filled: cells.length,
@@ -305,13 +307,33 @@ export function filterMaxCategories(rowCount: number): number {
 }
 
 /**
+ * The most values a filter may have, as the author set it on the setup page,
+ * held to what a filter can hold at all: at least two, since one value is no
+ * choice, and no more than a column keeps a list of (`LISTED_MAX_DISTINCT`).
+ * `null` - nothing set - is the rule for a batch of this size.
+ */
+export function filterLimitFor(dataset: Dataset, custom: number | null): number {
+  if (custom === null || !Number.isFinite(custom)) return filterMaxCategories(dataset.rows.length);
+  return Math.min(FILTER_LIMIT_RANGE.max, Math.max(FILTER_LIMIT_RANGE.min, Math.round(custom)));
+}
+
+/**
  * Columns a user can filter on: a short enough list of values to read as the
  * settings of one course. A column with more is left out rather than offered
- * and then found useless.
+ * and then found useless. `limit` defaults to the rule for the batch's size.
+ *
+ * Not held to `CATEGORICAL_MAX_DISTINCT`, which is about cutting the circle:
+ * a filter can run longer when its author says so. It does have to repeat its
+ * values as a category does (`CATEGORICAL_MAX_RATIO`), or it is free text - a
+ * title, a note - and a filter on it would pick out one study a value.
  */
-export function filterableColumns(dataset: Dataset): ColumnInfo[] {
-  const limit = filterMaxCategories(dataset.rows.length);
-  return dataset.columns.filter((column) => column.categorical && column.values.length <= limit);
+export function filterableColumns(dataset: Dataset, limit = filterMaxCategories(dataset.rows.length)): ColumnInfo[] {
+  return dataset.columns.filter(
+    (column) =>
+      column.values.length >= 2 &&
+      column.values.length <= limit &&
+      (column.filled < 5 || column.values.length <= CATEGORICAL_MAX_RATIO * column.filled),
+  );
 }
 
 /**
@@ -330,14 +352,22 @@ export function orbitRoleKeys(mapping: ColumnMapping): Set<string> {
  * whole colour - and hide the rest, spending a setting saying what the orbit
  * already shows.
  */
-export function filterColumnCandidates(dataset: Dataset, mapping: ColumnMapping): ColumnInfo[] {
+export function filterColumnCandidates(
+  dataset: Dataset,
+  mapping: ColumnMapping,
+  limit = filterMaxCategories(dataset.rows.length),
+): ColumnInfo[] {
   const taken = orbitRoleKeys(mapping);
-  return filterableColumns(dataset).filter((column) => !taken.has(column.key));
+  return filterableColumns(dataset, limit).filter((column) => !taken.has(column.key));
 }
 
 /** Filters to pre-populate: hinted "course context" columns first, then any column left. */
-export function defaultFilterKeys(dataset: Dataset, mapping: ColumnMapping): string[] {
-  const filterable = filterColumnCandidates(dataset, mapping);
+export function defaultFilterKeys(
+  dataset: Dataset,
+  mapping: ColumnMapping,
+  limit = filterMaxCategories(dataset.rows.length),
+): string[] {
+  const filterable = filterColumnCandidates(dataset, mapping, limit);
   const picked: string[] = [];
   for (const hint of COLUMN_HINTS.filter) {
     for (const column of filterable) {

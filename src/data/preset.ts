@@ -16,6 +16,8 @@ export interface Preset {
   mapping: ColumnMapping;
   /** The rows "Your course" starts with. */
   filterKeys: string[];
+  /** The most values a column may have to be offered as a setting; `null` or left out is the rule for the batch's size. */
+  filterLimit?: number | null;
   tierSource: TierSource;
   /** Used as they stand, pruned against the batch on every read like any rules the user built. */
   tierRules: TierRule[];

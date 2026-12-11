@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BAND_COUNT_CHOICES, BAND_MIN_DISTINCT } from '../config/defaults';
+import { BAND_COUNT_CHOICES, BAND_MIN_DISTINCT, LISTED_MAX_DISTINCT } from '../config/defaults';
 import type { CellValue, ColumnMapping, ColumnRule, Dataset } from '../data/model';
 import { detectDelimiter, ruleKey, ruleOptions, WHOLE } from './columnRules';
 import {
@@ -8,6 +8,7 @@ import {
   defaultFilterKeys,
   filterableColumns,
   filterColumnCandidates,
+  filterLimitFor,
   filterMaxCategories,
   normaliseCell,
   readDataset,
@@ -279,8 +280,37 @@ describe('choosing filters', () => {
     };
     expect(keys(100, 30)).toEqual(['Short']);
     expect(keys(220, 33)).toEqual(['Short']);
-    // At the top the limit meets `CATEGORICAL_MAX_DISTINCT`, which a filter's column keeps to anyway.
+    // At the top the rule stops at 40, however big the batch.
     expect(keys(1000, 40)).toEqual(['Short']);
+  });
+
+  it('takes a limit the author set in place of the rule, held between 2 and 40', () => {
+    const dataset = build(merge(cycling('Few', 5, ROWS), cycling('Some', 12, ROWS)));
+    expect(filterLimitFor(dataset, null)).toBe(filterMaxCategories(ROWS));
+    expect(filterLimitFor(dataset, 10)).toBe(10);
+    expect(filterLimitFor(dataset, 1)).toBe(2);
+    expect(filterLimitFor(dataset, 60)).toBe(60);
+    expect(filterLimitFor(dataset, 500)).toBe(LISTED_MAX_DISTINCT);
+    expect(filterableColumns(dataset, 10).map((column) => column.key)).toEqual(['Few']);
+    expect(defaultFilterKeys(dataset, rolesOf(), 10)).toEqual(['Few']);
+    expect(filterableColumns(dataset, 12).map((column) => column.key)).toEqual(['Few', 'Some']);
+  });
+
+  it('can offer a column past 40 values as a filter, though never as a wedge', () => {
+    const dataset = build(merge(cycling('Venue', 60, 300), cycling('Short', 5, 300)));
+    const venue = dataset.columns.find((column) => column.key === 'Venue')!;
+    expect(venue.values).toHaveLength(60);
+    expect(venue.categorical).toBe(false);
+    expect(wedgeColumnCandidates(dataset).map((column) => column.key)).toEqual(['Short']);
+    expect(filterableColumns(dataset).map((column) => column.key)).toEqual(['Short']);
+    expect(filterableColumns(dataset, 60).map((column) => column.key)).toEqual(['Venue', 'Short']);
+  });
+
+  it('never offers free text as a filter, however high the limit', () => {
+    const dataset = build(
+      Array.from({ length: 50 }, (_, index) => ({ Title: 'Study ' + index, Level: 'L' + (index % 3) })),
+    );
+    expect(filterableColumns(dataset, LISTED_MAX_DISTINCT).map((column) => column.key)).toEqual(['Level']);
   });
 
   it('starts on filterable columns only', () => {

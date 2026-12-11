@@ -164,6 +164,7 @@ export function OrbitScreen({
             columnRules: columns.rules,
             mapping: columns.mapping,
             filterKeys: course.keys,
+            filterLimit: course.limitIsCustom ? course.limit : null,
             tierSource: tiers.source,
             tierRules: tiers.rules,
             courseName: setup.courseName,

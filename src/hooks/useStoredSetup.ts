@@ -15,6 +15,9 @@ import type { Preset } from '../data/preset';
 import { columnRuleChoices, type ColumnRuleChoice } from '../lib/columnRules';
 import {
   defaultFilterKeys,
+  filterableColumns,
+  filterLimitFor,
+  filterMaxCategories,
   guessMapping,
   orbitRoleKeys,
   readDataset,
@@ -58,6 +61,14 @@ export interface CourseSettings {
   clear: () => void;
   addKey: (key: string) => void;
   removeKey: (key: string) => void;
+  /** The most values a column may have to be offered as a setting: the author's, or the rule's. */
+  limit: number;
+  /** What the rule gives for a batch of this size, for the setup page to show and go back to. */
+  defaultLimit: number;
+  /** Whether the author set `limit` rather than leaving it to the rule. */
+  limitIsCustom: boolean;
+  /** Set the limit; `null` hands it back to the rule. */
+  setLimit: (limit: number | null) => void;
 }
 
 /** How the rings are decided: from a column of the file, or from rules. */
@@ -185,6 +196,10 @@ export function useStoredSetup({
     storageKey('tierSource'),
     null,
   );
+  const [storedFilterLimit, setStoredFilterLimit] = useLocalStorageState<number | null>(
+    storageKey('filterLimit'),
+    null,
+  );
   // The user's course, not their file: a new batch keeps it.
   const [courseName, setCourseName] = useLocalStorageState<string>(storageKey('courseName'), '');
   // Kept like the course name: it is about the map, so a new version of the batch keeps it.
@@ -192,13 +207,14 @@ export function useStoredSetup({
 
   /** What the user has changed about the batch and how it is read: nothing, on a published site. */
   const custom = published
-    ? { dataset: null, columnRules: null, mapping: null, tierRules: null, tierSource: null }
+    ? { dataset: null, columnRules: null, mapping: null, tierRules: null, tierSource: null, filterLimit: null }
     : {
         dataset: storedDataset,
         columnRules: storedColumnRules,
         mapping: storedMapping,
         tierRules: storedTierRules,
         tierSource: storedTierSource,
+        filterLimit: storedFilterLimit,
       };
 
   // The batch as the file wrote it, then the same batch with every column
@@ -216,6 +232,13 @@ export function useStoredSetup({
     return sanitiseMapping(custom.mapping ?? fallback, dataset);
   }, [custom.mapping, dataset, preset.mapping]);
   /**
+   * The most values a column may have to be a setting of the course: what the
+   * author set on the setup page, else what the batch came with, else the
+   * rule for its size.
+   */
+  const limitSetting = custom.filterLimit ?? (dataset.source === 'base' ? (preset.filterLimit ?? null) : null);
+  const filterLimit = filterLimitFor(dataset, limitSetting);
+  /**
    * Which filters the panel starts with, before the user edits the list.
    *
    * Read off the roles the batch was *guessed* with rather than the roles it
@@ -226,8 +249,9 @@ export function useStoredSetup({
    * had been chosen in it.
    */
   const defaultKeys = useMemo(
-    () => (dataset.source === 'base' ? preset.filterKeys : defaultFilterKeys(dataset, guessMapping(dataset))),
-    [dataset, preset.filterKeys],
+    () =>
+      dataset.source === 'base' ? preset.filterKeys : defaultFilterKeys(dataset, guessMapping(dataset), filterLimit),
+    [dataset, preset.filterKeys, filterLimit],
   );
   /**
    * The list as the user left it; what the panel shows is this, minus what is
@@ -247,10 +271,13 @@ export function useStoredSetup({
   // A column given a role in the orbit leaves "Your course" with it: the
   // wedge, the colour, the dot size and the ring are read off the picture, so
   // asking for them again as a setting of the course would say nothing new.
+  // So does a column with more values than the limit allows: hidden here, not
+  // dropped from storage, so raising the limit again brings it back.
   const filterKeys = useMemo(() => {
     const taken = orbitRoleKeys(mapping);
-    return chosenFilterKeys.filter((key) => findColumn(dataset, key) !== undefined && !taken.has(key));
-  }, [chosenFilterKeys, dataset, mapping]);
+    const allowed = new Set(filterableColumns(dataset, filterLimit).map((column) => column.key));
+    return chosenFilterKeys.filter((key) => allowed.has(key) && !taken.has(key));
+  }, [chosenFilterKeys, dataset, mapping, filterLimit]);
   /**
    * Only the settings on show count toward a match, and only the values the
    * column can still answer with.
@@ -321,6 +348,7 @@ export function useStoredSetup({
     setStoredFilters({});
     setStoredTierRules(null);
     setStoredTierSource(null);
+    setStoredFilterLimit(null);
     setDataMode(next === null ? 'base' : 'own');
   };
 
@@ -331,6 +359,7 @@ export function useStoredSetup({
     setStoredFilterKeys(config.filterKeys);
     setStoredTierRules(config.tierRules);
     setStoredTierSource(config.tierSource);
+    setStoredFilterLimit(config.filterLimit);
     setCourseName(config.courseName);
     setPublishDraft({
       title: config.title,
@@ -385,6 +414,10 @@ export function useStoredSetup({
       clear: () => setStoredFilters({}),
       addKey,
       removeKey,
+      limit: filterLimit,
+      defaultLimit: filterMaxCategories(dataset.rows.length),
+      limitIsCustom: limitSetting !== null,
+      setLimit: setStoredFilterLimit,
     },
     tiers: {
       source: tierSource,
