@@ -6,6 +6,7 @@ import type { StoredSetup } from '../hooks/useStoredSetup';
 import type { Appearance } from '../lib/appearance';
 import type { SiteInfo } from '../lib/site';
 import { storageKey } from '../lib/storage';
+import { FigureDialog } from './FigureDialog';
 import { Header } from './Header';
 import { PublishDialog } from './PublishDialog';
 import { OrbitCanvas } from './orbit/OrbitCanvas';
@@ -60,6 +61,7 @@ export function OrbitScreen({
   const [railWidth, setRailWidth] = useLocalStorageState<number | null>(storageKey('railWidth'), null);
   const [detailWidth, setDetailWidth] = useLocalStorageState<number | null>(storageKey('detailWidth'), null);
   const [publishing, setPublishing] = useState(false);
+  const [savingFigure, setSavingFigure] = useState(false);
   // The panels are measured while they are dragged, so each one hands its DOM
   // node to its handle.
   const railRef = useRef<HTMLElement>(null);
@@ -83,6 +85,7 @@ export function OrbitScreen({
         onChangeSource={onChangeSource}
         onOpenSetup={onOpenSetup}
         onPublish={() => setPublishing(true)}
+        onSaveFigure={() => setSavingFigure(true)}
       />
       <aside className={styles.rail} ref={railRef}>
         {site ? (
@@ -134,6 +137,26 @@ export function OrbitScreen({
           onFocus={onFocus}
         />
       </aside>
+      {savingFigure && (
+        <FigureDialog
+          input={{
+            batch: setup.batch,
+            columnRules: columns.rules,
+            mapping: columns.mapping,
+            filterKeys: course.keys,
+            filters: course.filters,
+            tierSource: tiers.source,
+            tierRules: tiers.rules,
+            courseName: setup.courseName,
+            centreLabel,
+            model,
+            toolUrl: new URL('.', location.href).href,
+          }}
+          colourLabel={columns.mapping.colourKey}
+          appearance={appearance}
+          onClose={() => setSavingFigure(false)}
+        />
+      )}
       {publishing && (
         <PublishDialog
           setup={{
